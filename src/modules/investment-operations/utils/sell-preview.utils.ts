@@ -45,6 +45,11 @@ function convertAmount(
   targetCurrency: GoalCurrency,
 ): number | null {
   if (entry.currency === targetCurrency) return entry.totalAmount;
+  if (
+    (entry.currency === "USD" && targetCurrency === "USDT") ||
+    (entry.currency === "USDT" && targetCurrency === "USD")
+  )
+    return entry.totalAmount;
   if (!entry.exchangeRateArsPerUsd || entry.exchangeRateArsPerUsd <= 0)
     return null;
   return targetCurrency === "ARS"
@@ -124,7 +129,9 @@ export function calculateSellPreview({
       (operation) =>
         operation.id !== operationId &&
         normalize(operation.platform) === normalizedPlatform &&
-        normalize(operation.ticker) === normalizedTicker &&
+        (normalize(operation.ticker) === normalizedTicker ||
+          (operation.type === "conversion" &&
+            normalize(operation.sourceTicker ?? "") === normalizedTicker)) &&
         operation.operationDate.slice(0, 10) <= operationDate,
     )
     .sort(
@@ -134,7 +141,11 @@ export function calculateSellPreview({
     );
 
   for (const operation of priorOperations) {
-    if (operation.type === "buy") {
+    const receivesAsset =
+      operation.type === "buy" ||
+      (operation.type === "conversion" &&
+        normalize(operation.ticker) === normalizedTicker);
+    if (receivesAsset) {
       const amount = convertAmount(operation, currency);
       if (amount === null) return null;
       availableQuantity += operation.quantity;
@@ -142,10 +153,14 @@ export function calculateSellPreview({
       continue;
     }
 
-    if (availableQuantity <= 0 || operation.quantity > availableQuantity)
+    const removedQuantity =
+      operation.type === "conversion"
+        ? (operation.sourceQuantity ?? 0)
+        : operation.quantity;
+    if (availableQuantity <= 0 || removedQuantity > availableQuantity)
       return null;
-    investedAmount -= (investedAmount / availableQuantity) * operation.quantity;
-    availableQuantity -= operation.quantity;
+    investedAmount -= (investedAmount / availableQuantity) * removedQuantity;
+    availableQuantity -= removedQuantity;
   }
 
   if (quantity > availableQuantity || availableQuantity <= 0) return null;

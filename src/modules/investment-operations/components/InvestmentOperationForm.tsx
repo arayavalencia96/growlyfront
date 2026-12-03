@@ -85,6 +85,8 @@ export function InvestmentOperationForm({
       currency: operation?.currency || defaultCurrency,
       exchangeRateArsPerUsd: operation?.exchangeRateArsPerUsd || 0,
       notes: operation?.notes || "",
+      sourceTicker: operation?.sourceTicker || "",
+      sourceQuantity: operation?.sourceQuantity || 0,
     },
   });
   const {
@@ -100,6 +102,10 @@ export function InvestmentOperationForm({
   const quantity = useWatch({ control, name: "quantity" });
   const totalAmount = useWatch({ control, name: "totalAmount" });
   const currency = useWatch({ control, name: "currency" });
+  const conversionUnitPrice =
+    quantity > 0 && totalAmount > 0
+      ? Number((totalAmount / quantity).toFixed(8))
+      : 0;
   const selectedPlatform =
     platformOption === CUSTOM_INVESTMENT_PLATFORM
       ? customPlatform
@@ -141,6 +147,11 @@ export function InvestmentOperationForm({
     setValue("exchangeRateArsPerUsd", quote.venta, { shouldValidate: true });
   }, [getFieldState, quote, setValue]);
 
+  useEffect(() => {
+    if (operationType === "conversion")
+      setValue("unitPrice", conversionUnitPrice, { shouldValidate: true });
+  }, [conversionUnitPrice, operationType, setValue]);
+
   const submit = handleSubmit(
     async ({ platformOption: selectedPlatform, customPlatform, ...values }) => {
       await onSubmit({
@@ -158,6 +169,8 @@ export function InvestmentOperationForm({
             : values.operationDate,
         exchangeRateArsPerUsd: values.exchangeRateArsPerUsd || null,
         notes: values.notes || null,
+        sourceTicker: values.type === "conversion" ? values.sourceTicker.trim().toUpperCase() : null,
+        sourceQuantity: values.type === "conversion" ? values.sourceQuantity : null,
       });
     },
   );
@@ -176,6 +189,7 @@ export function InvestmentOperationForm({
           >
             <option value="buy">Compra</option>
             <option value="sell">Venta</option>
+            <option value="conversion">Conversión</option>
           </select>
         </div>
         <div>
@@ -190,6 +204,21 @@ export function InvestmentOperationForm({
           />
         </div>
       </div>
+
+      {operationType === "conversion" ? (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label className="app-label" htmlFor="operation-source-ticker">Activo de origen</label>
+            <input id="operation-source-ticker" className="app-field uppercase" placeholder="USDT" {...register("sourceTicker", { setValueAs: (value: string) => value.toUpperCase() })} />
+            {errors.sourceTicker ? <p className="mt-1.5 text-xs text-ember">{errors.sourceTicker.message}</p> : null}
+          </div>
+          <div>
+            <label className="app-label" htmlFor="operation-source-quantity">Cantidad de origen</label>
+            <input id="operation-source-quantity" type="number" min="0" step="0.00000001" className="app-field" {...register("sourceQuantity", { valueAsNumber: true })} />
+            {errors.sourceQuantity ? <p className="mt-1.5 text-xs text-ember">{errors.sourceQuantity.message}</p> : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
@@ -281,12 +310,16 @@ export function InvestmentOperationForm({
           <FormFieldLabel
             htmlFor="operation-price"
             label={
-              operationType === "buy"
+              operationType === "conversion"
+                ? "Costo por unidad recibida"
+                : operationType === "buy"
                 ? "PPC · Precio promedio de compra"
                 : "PPV · Precio promedio de venta"
             }
             help={
-              operationType === "buy"
+              operationType === "conversion"
+                ? "Se calcula dividiendo el valor total por la cantidad recibida."
+                : operationType === "buy"
                 ? "Precio promedio pagado por cada unidad comprada."
                 : "Precio promedio obtenido por cada unidad vendida."
             }
@@ -297,6 +330,7 @@ export function InvestmentOperationForm({
             min="0"
             step="0.00000001"
             className="app-field"
+            readOnly={operationType === "conversion"}
             {...register("unitPrice", { valueAsNumber: true })}
           />
           {errors.unitPrice ? (
@@ -312,12 +346,16 @@ export function InvestmentOperationForm({
           <FormFieldLabel
             htmlFor="operation-total-amount"
             label={
-              operationType === "buy"
+              operationType === "conversion"
+                ? "Valor total de la conversión"
+                : operationType === "buy"
                 ? "Monto total invertido"
                 : "Monto total obtenido"
             }
             help={
-              operationType === "buy"
+              operationType === "conversion"
+                ? "Valor de lo recibido en la moneda elegida. Se usa para calcular el costo de la posición."
+                : operationType === "buy"
                 ? "Importe total debitado por la compra, incluyendo comisiones y cargos de la plataforma."
                 : "Importe neto acreditado por la venta, luego de comisiones y cargos de la plataforma."
             }
@@ -338,7 +376,7 @@ export function InvestmentOperationForm({
         </div>
         <div>
           <label className="app-label" htmlFor="operation-currency">
-            Moneda
+            {operationType === "conversion" ? "Moneda de valuación" : "Moneda"}
           </label>
           <select
             id="operation-currency"
@@ -347,6 +385,7 @@ export function InvestmentOperationForm({
           >
             <option value="USD">USD</option>
             <option value="ARS">ARS</option>
+            <option value="USDT">USDT</option>
           </select>
         </div>
         <div>

@@ -138,27 +138,31 @@ export function GoalDetailContent({ detail }: { detail: GoalDetailSelection }) {
   }
 
   const { operation } = detail;
+  const isConversion = operation.type === "conversion";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <DetailItem
         label="Operación"
-        value={operation.type === "buy" ? "Compra" : "Venta"}
+        value={isConversion ? "Conversión" : operation.type === "buy" ? "Compra" : "Venta"}
       />
       <DetailItem label="Ticker" value={operation.ticker} />
+      {isConversion && (
+        <DetailItem label="Origen" value={`${operation.sourceQuantity} ${operation.sourceTicker}`} />
+      )}
       <DetailItem label="Plataforma" value={operation.platform} />
       <DetailItem label="Fecha" value={formatDate(operation.operationDate)} />
       <DetailItem label="Cantidad" value={`${operation.quantity} unidades`} />
       <DetailItem
-        label={operation.type === "buy" ? "PPC" : "PPV"}
+        label={isConversion ? "Costo unitario" : operation.type === "buy" ? "PPC" : "PPV"}
         value={
           <SensitiveMoney
-            amount={operation.unitPrice}
+            amount={isConversion ? operation.totalAmount / operation.quantity : operation.unitPrice}
             currency={operation.currency}
           />
         }
       />
       <DetailItem
-        label={operation.type === "buy" ? "Total invertido" : "Total obtenido"}
+        label={isConversion ? "Valor total de la conversión" : operation.type === "buy" ? "Total invertido" : "Total obtenido"}
         value={
           <SensitiveMoney
             amount={operation.totalAmount}
