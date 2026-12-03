@@ -5,7 +5,7 @@ import type {
   IOpeningPosition,
 } from "@/modules/goals/interfaces/goals.interface";
 
-export const INVESTMENT_OPERATION_TYPES = ["buy", "sell"] as const;
+export const INVESTMENT_OPERATION_TYPES = ["buy", "sell", "conversion"] as const;
 export type InvestmentOperationType =
   (typeof INVESTMENT_OPERATION_TYPES)[number];
 
@@ -58,6 +58,8 @@ export interface IInvestmentOperation {
   currency: GoalCurrency;
   exchangeRateArsPerUsd: number | null;
   notes: string | null;
+  sourceTicker?: string | null;
+  sourceQuantity?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,6 +76,8 @@ export interface IInvestmentOperationPayload {
   currency: GoalCurrency;
   exchangeRateArsPerUsd?: number | null;
   notes?: string | null;
+  sourceTicker?: string | null;
+  sourceQuantity?: number | null;
 }
 
 export type InvestmentOperationUpdatePayload = Omit<
@@ -93,6 +97,8 @@ export interface IInvestmentOperationFormValues {
   currency: GoalCurrency;
   exchangeRateArsPerUsd: number;
   notes: string;
+  sourceTicker: string;
+  sourceQuantity: number;
 }
 
 export interface IInvestmentOperationsService {

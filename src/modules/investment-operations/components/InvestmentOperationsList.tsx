@@ -21,6 +21,7 @@ export function InvestmentOperationsList({
     <div className="space-y-3">
       {operations.map((operation) => {
         const isBuy = operation.type === "buy";
+        const isConversion = operation.type === "conversion";
         return (
           <article
             key={operation.id}
@@ -47,14 +48,16 @@ export function InvestmentOperationsList({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-display text-xl text-primary">
-                  {operation.ticker}
+                  {isConversion
+                    ? `${operation.sourceTicker} → ${operation.ticker}`
+                    : operation.ticker}
                 </p>
                 <span className="rounded-full bg-page px-2.5 py-1 text-[10px] font-bold text-secondary uppercase">
                   {operation.platform}
                 </span>
               </div>
               <p className="mt-1 text-xs text-body/45">
-                {isBuy ? "Compra" : "Venta"} · {operation.quantity} unidades ·{" "}
+                {isConversion ? "Conversión" : isBuy ? "Compra" : "Venta"} · {operation.quantity} unidades ·{" "}
                 {formatDate(operation.operationDate)}
               </p>
             </div>
@@ -66,9 +69,9 @@ export function InvestmentOperationsList({
                 />
               </p>
               <p className="mt-1 text-xs text-body/40">
-                {operation.type === "buy" ? "PPC " : "PPV "}
+                {isConversion ? "Costo unitario " : isBuy ? "PPC " : "PPV "}
                 <SensitiveMoney
-                  amount={operation.unitPrice}
+                  amount={isConversion ? operation.totalAmount / operation.quantity : operation.unitPrice}
                   currency={operation.currency}
                 />
               </p>

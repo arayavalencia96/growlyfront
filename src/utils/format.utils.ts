@@ -14,6 +14,12 @@ export function formatMoney(
   currency: GoalCurrency,
   fractionDigits = currency === "ARS" ? 0 : 2,
 ): string {
+  if (currency === "USDT")
+    return `${new Intl.NumberFormat("es-AR", {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    }).format(value)} USDT`;
+
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
     currency,
