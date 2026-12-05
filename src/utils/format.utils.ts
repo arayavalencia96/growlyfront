@@ -33,12 +33,17 @@ export function formatDate(value: string): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone: "America/Buenos_Aires",
   }).format(new Date(value));
 }
 
 export function toDateInput(value: string): string {
-  return value.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
 }
 
 export function formatDateTime(value: string): string {
