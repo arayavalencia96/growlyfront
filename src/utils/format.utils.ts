@@ -33,7 +33,7 @@ export function formatDate(value: string): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone: "America/Buenos_Aires",
   }).format(new Date(value));
 }
 
