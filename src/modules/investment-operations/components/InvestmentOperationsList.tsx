@@ -12,7 +12,7 @@ export function InvestmentOperationsList({
   if (!operations.length) {
     return (
       <div className="rounded-3xl border border-dashed border-outline/15 py-16 text-center text-sm text-body/45">
-        Todavía no registraste compras ni ventas.
+        No registraste conversiones.
       </div>
     );
   }
@@ -49,7 +49,7 @@ export function InvestmentOperationsList({
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-display text-xl text-primary">
                   {isConversion
-                    ? `${operation.sourceTicker} → ${operation.ticker}`
+                    ? operation.sourceTicker + " \u2192 " + operation.ticker
                     : operation.ticker}
                 </p>
                 <span className="rounded-full bg-page px-2.5 py-1 text-[10px] font-bold text-secondary uppercase">
@@ -69,7 +69,7 @@ export function InvestmentOperationsList({
                 />
               </p>
               <p className="mt-1 text-xs text-body/40">
-                {isConversion ? "Costo unitario " : isBuy ? "PPC " : "PPV "}
+                {isConversion ? "Valor por unidad " : isBuy ? "PPC " : "PPV "}
                 <SensitiveMoney
                   amount={isConversion ? operation.totalAmount / operation.quantity : operation.unitPrice}
                   currency={operation.currency}

@@ -14,6 +14,12 @@ La actividad de Cashy comparte el panel de actividad del objetivo. Cada fila abr
 
 ## Registro de transferencia
 
+El formulario de operaciones registra solo conversiones. Indica origen, destino, cantidades y plataforma. Cuando participa ARS o USD, la moneda de valuación y el valor se completan con la cantidad correspondiente. En los intercambios entre inversiones, el usuario indica su valor recibido en ARS o USD y la cotización ARS por USD. Al entregar una inversión, el resumen muestra la diferencia entre ese valor y su costo promedio, incluso si el destino es otra inversión. La aplicación calcula el precio unitario a partir del valor total y la cantidad recibida.
+
+ARS y USD aparecen como efectivo disponible en el objetivo de destino. USDT se muestra como posición. Para cambiar una moneda o activo por otro, se usa la operación Conversión en el objetivo: el formulario pide activo y cantidad de origen, activo y cantidad recibida, plataforma y valor de referencia. Una transferencia conserva la misma unidad y no crea una inversión.
+
+Al cargar saldos iniciales, ARS y USD se ingresan como efectivo; USDT se ingresa como posición. Las compras y ventas anteriores permanecen en el historial, aunque el formulario nuevo ofrece únicamente Conversión.
+
 El formulario dice `Registrar transferencia` porque Growly no ejecuta una transferencia real. El usuario elige:
 
 - origen disponible del objetivo actual;

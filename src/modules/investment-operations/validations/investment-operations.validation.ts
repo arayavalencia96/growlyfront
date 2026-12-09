@@ -9,41 +9,50 @@ import {
 export const investmentOperationSchema = z
   .object({
     platformOption: z.enum(INVESTMENT_PLATFORM_SELECTIONS),
-    customPlatform: z.string().trim().max(120, "Máximo 120 caracteres"),
-    ticker: z.string().trim().min(1, "Ingresa el ticker").max(30),
+    customPlatform: z.string().trim().max(120),
+    ticker: z.string().trim().min(1, "Ingresá el destino").max(30),
     sourceTicker: z.string().trim().max(30),
-    sourceQuantity: z.number().min(0),
+    sourceQuantity: z.number(),
     type: z.enum(INVESTMENT_OPERATION_TYPES),
-    operationDate: z.string().min(1, "Selecciona una fecha"),
-    quantity: z
-      .number({ error: "Ingresa una cantidad válida" })
-      .positive("La cantidad debe ser mayor a cero"),
-    unitPrice: z
-      .number({ error: "Ingresa un precio válido" })
-      .positive("El precio debe ser mayor a cero"),
-    totalAmount: z
-      .number({ error: "Ingresa el monto total" })
-      .positive("El monto total debe ser mayor a cero"),
+    operationDate: z.string().min(1, "Seleccioná una fecha"),
+    quantity: z.number().positive("La cantidad recibida debe ser mayor a cero"),
+    totalAmount: z.number().positive("El valor debe ser mayor a cero"),
     currency: z.enum(GOAL_CURRENCIES),
-    exchangeRateArsPerUsd: z
-      .number()
-      .min(0, "La cotización no puede ser negativa"),
-    notes: z.string().trim().max(500, "Máximo 500 caracteres"),
+    exchangeRateArsPerUsd: z.number().min(0),
+    notes: z.string().trim().max(500),
   })
-  .superRefine(({ platformOption, customPlatform, type, sourceTicker, sourceQuantity, ticker }, context) => {
-    if (
-      platformOption === CUSTOM_INVESTMENT_PLATFORM &&
-      customPlatform.length < 2
-    ) {
-      context.addIssue({
-        code: "custom",
-        message: "Ingresa el nombre de la plataforma",
-        path: ["customPlatform"],
-      });
+  .superRefine((values, context) => {
+    const {
+      platformOption, customPlatform, ticker, sourceTicker, sourceQuantity,
+      quantity, totalAmount, currency, exchangeRateArsPerUsd, type,
+    } = values;
+    const issue = (path: string, message: string) =>
+      context.addIssue({ code: "custom", path: [path], message });
+
+    if (type !== "conversion") issue("type", "Registrá una conversión");
+    if (platformOption === CUSTOM_INVESTMENT_PLATFORM && customPlatform.length < 2)
+      issue("customPlatform", "Ingresá el nombre de la plataforma");
+    if (!sourceTicker) issue("sourceTicker", "Ingresá la moneda o activo de origen");
+    if (sourceTicker.toUpperCase() === ticker.toUpperCase())
+      issue("sourceTicker", "El origen y el destino deben ser distintos");
+    if (!sourceQuantity || sourceQuantity <= 0)
+      issue("sourceQuantity", "Ingresá la cantidad de origen");
+    if (currency === "USDT") issue("currency", "Valuá la operación en ARS o USD");
+    if (!exchangeRateArsPerUsd)
+      issue("exchangeRateArsPerUsd", "Ingresá una cotización ARS por USD");
+
+    const destination = ticker.toUpperCase();
+    const source = sourceTicker.toUpperCase();
+    const destinationIsCash = destination === "ARS" || destination === "USD";
+    const sourceIsCash = source === "ARS" || source === "USD";
+    if (destinationIsCash && sourceIsCash && exchangeRateArsPerUsd > 0) {
+      const arsQuantity = source === "ARS" ? sourceQuantity : quantity;
+      const usdQuantity = source === "USD" ? sourceQuantity : quantity;
+      if (Math.abs(arsQuantity - usdQuantity * exchangeRateArsPerUsd) > 0.01)
+        issue("sourceQuantity", "Los montos ARS y USD no coinciden con la cotizaci\u00f3n");
     }
-    if (type === "conversion") {
-      if (!sourceTicker) context.addIssue({ code: "custom", message: "Ingresa el activo de origen", path: ["sourceTicker"] });
-      if (sourceTicker === ticker) context.addIssue({ code: "custom", message: "El activo de origen debe ser distinto", path: ["sourceTicker"] });
-      if (!sourceQuantity || sourceQuantity <= 0) context.addIssue({ code: "custom", message: "Ingresa la cantidad de origen", path: ["sourceQuantity"] });
-    }
+    const cashTicker = destinationIsCash ? destination : sourceIsCash ? source : null;
+    const cashQuantity = destinationIsCash ? quantity : sourceQuantity;
+    if (cashTicker && (currency !== cashTicker || Math.abs(totalAmount - cashQuantity) > 0.00000001))
+      issue("totalAmount", "El valor debe coincidir con la cantidad en ARS o USD");
   });
