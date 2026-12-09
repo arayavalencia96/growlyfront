@@ -1,9 +1,7 @@
 import { currentRecordDay } from "@/utils/format.utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CircleHelp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Modal } from "@/common/components/Modal";
 import { FormFieldLabel } from "@/common/components/FormFieldLabel";
 import { useMepExchangeRate } from "@/common/hooks/useMepExchangeRate";
 import type {
@@ -17,44 +15,20 @@ import {
   INVESTMENT_PLATFORMS,
 } from "@/modules/investment-operations/interfaces/investment-operations.interface";
 import { investmentOperationSchema } from "@/modules/investment-operations/validations/investment-operations.validation";
-import { calculateSellPreview } from "@/modules/investment-operations/utils/sell-preview.utils";
-import { formatDateTime, formatMoney, toDateInput } from "@/utils/format.utils";
+import { formatDateTime, toDateInput } from "@/utils/format.utils";
 
 function isKnownPlatform(value: string): value is InvestmentPlatform {
   return INVESTMENT_PLATFORMS.includes(value as InvestmentPlatform);
 }
 
-interface IPreviewInfoButtonProps {
-  label: string;
-  help: string;
-}
-
-function PreviewInfoButton({ label, help }: Readonly<IPreviewInfoButtonProps>) {
-  return (
-    <button
-      type="button"
-      aria-label={`Ayuda sobre ${label}`}
-      title={help}
-      className="align-text-bottom text-secondary/65 transition hover:text-primary focus:text-primary focus:outline-none"
-    >
-      <CircleHelp size={13} />
-    </button>
-  );
-}
-
 export function InvestmentOperationForm({
   goalId,
   defaultCurrency,
-  openingPositions,
-  operations,
-  currentSummary,
   operation,
   isSubmitting,
   onSubmit,
   onCancel,
 }: Readonly<IInvestmentOperationFormProps>) {
-  const [isPreviewExplanationOpen, setIsPreviewExplanationOpen] =
-    useState(false);
   const savedPlatform = operation?.platform.toUpperCase() || "";
   const isSavedPlatformKnown = isKnownPlatform(savedPlatform);
   const {
@@ -75,14 +49,17 @@ export function InvestmentOperationForm({
       customPlatform:
         operation && !isSavedPlatformKnown ? operation.platform : "",
       ticker: operation?.ticker || "",
-      type: operation?.type || "buy",
+      type: "conversion",
       operationDate: operation
         ? toDateInput(operation.operationDate)
         : currentRecordDay(),
       quantity: operation?.quantity || 0,
-      unitPrice: operation?.unitPrice || 0,
       totalAmount: operation?.totalAmount || 0,
-      currency: operation?.currency || defaultCurrency,
+      currency:
+        operation?.currency === "USDT"
+          ? "USD"
+          : operation?.currency ||
+            (defaultCurrency === "USDT" ? "USD" : defaultCurrency),
       exchangeRateArsPerUsd: operation?.exchangeRateArsPerUsd || 0,
       notes: operation?.notes || "",
       sourceTicker: operation?.sourceTicker || "",
@@ -94,53 +71,14 @@ export function InvestmentOperationForm({
     isLoading: isRateLoading,
     hasError: hasRateError,
   } = useMepExchangeRate(!operation);
-  const operationType = useWatch({ control, name: "type" });
+  const sourceTicker = useWatch({ control, name: "sourceTicker" });
+  const sourceQuantity = useWatch({ control, name: "sourceQuantity" });
   const platformOption = useWatch({ control, name: "platformOption" });
-  const customPlatform = useWatch({ control, name: "customPlatform" });
   const ticker = useWatch({ control, name: "ticker" });
-  const operationDate = useWatch({ control, name: "operationDate" });
   const quantity = useWatch({ control, name: "quantity" });
-  const totalAmount = useWatch({ control, name: "totalAmount" });
-  const currency = useWatch({ control, name: "currency" });
-  const conversionUnitPrice =
-    quantity > 0 && totalAmount > 0
-      ? Number((totalAmount / quantity).toFixed(8))
-      : 0;
-  const selectedPlatform =
-    platformOption === CUSTOM_INVESTMENT_PLATFORM
-      ? customPlatform
-      : platformOption;
-  const sellPreview = useMemo(
-    () =>
-      operationType === "sell"
-        ? calculateSellPreview({
-            currentSummary,
-            operations,
-            openingPositions,
-            operationId: operation?.id,
-            platform: selectedPlatform,
-            ticker,
-            operationDate,
-            quantity,
-            totalAmount,
-            currency,
-          })
-        : null,
-    [
-      currency,
-      currentSummary,
-      openingPositions,
-      operation?.id,
-      operationDate,
-      operationType,
-      operations,
-      quantity,
-      selectedPlatform,
-      ticker,
-      totalAmount,
-    ],
+  const hasCashSide = [ticker, sourceTicker].some((value) =>
+    ["ARS", "USD"].includes(value.trim().toUpperCase()),
   );
-
   useEffect(() => {
     if (!quote || getFieldState("exchangeRateArsPerUsd").isDirty) return;
 
@@ -148,9 +86,16 @@ export function InvestmentOperationForm({
   }, [getFieldState, quote, setValue]);
 
   useEffect(() => {
-    if (operationType === "conversion")
-      setValue("unitPrice", conversionUnitPrice, { shouldValidate: true });
-  }, [conversionUnitPrice, operationType, setValue]);
+    const destinationCurrency = ticker.trim().toUpperCase();
+    const originCurrency = sourceTicker.trim().toUpperCase();
+    if (destinationCurrency === "ARS" || destinationCurrency === "USD") {
+      setValue("currency", destinationCurrency, { shouldValidate: true });
+      setValue("totalAmount", quantity || 0, { shouldValidate: true });
+    } else if (originCurrency === "ARS" || originCurrency === "USD") {
+      setValue("currency", originCurrency, { shouldValidate: true });
+      setValue("totalAmount", sourceQuantity || 0, { shouldValidate: true });
+    }
+  }, [quantity, setValue, sourceQuantity, sourceTicker, ticker]);
 
   const submit = handleSubmit(
     async ({ platformOption: selectedPlatform, customPlatform, ...values }) => {
@@ -169,8 +114,8 @@ export function InvestmentOperationForm({
             : values.operationDate,
         exchangeRateArsPerUsd: values.exchangeRateArsPerUsd || null,
         notes: values.notes || null,
-        sourceTicker: values.type === "conversion" ? values.sourceTicker.trim().toUpperCase() : null,
-        sourceQuantity: values.type === "conversion" ? values.sourceQuantity : null,
+        sourceTicker: values.sourceTicker.trim().toUpperCase(),
+        sourceQuantity: values.sourceQuantity,
       });
     },
   );
@@ -179,18 +124,9 @@ export function InvestmentOperationForm({
     <form onSubmit={submit} className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className="app-label" htmlFor="operation-type">
-            Operación
-          </label>
-          <select
-            id="operation-type"
-            className="app-field"
-            {...register("type")}
-          >
-            <option value="buy">Compra</option>
-            <option value="sell">Venta</option>
-            <option value="conversion">Conversión</option>
-          </select>
+          <span className="app-label">Operación</span>
+          <input type="hidden" {...register("type")} />
+          <p className="app-field">{"Conversi\u00f3n"}</p>
         </div>
         <div>
           <label className="app-label" htmlFor="operation-date">
@@ -205,10 +141,9 @@ export function InvestmentOperationForm({
         </div>
       </div>
 
-      {operationType === "conversion" ? (
-        <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label className="app-label" htmlFor="operation-source-ticker">Activo de origen</label>
+            <label className="app-label" htmlFor="operation-source-ticker">Moneda o activo de origen</label>
             <input id="operation-source-ticker" className="app-field uppercase" placeholder="USDT" {...register("sourceTicker", { setValueAs: (value: string) => value.toUpperCase() })} />
             {errors.sourceTicker ? <p className="mt-1.5 text-xs text-ember">{errors.sourceTicker.message}</p> : null}
           </div>
@@ -217,8 +152,7 @@ export function InvestmentOperationForm({
             <input id="operation-source-quantity" type="number" min="0" step="0.00000001" className="app-field" {...register("sourceQuantity", { valueAsNumber: true })} />
             {errors.sourceQuantity ? <p className="mt-1.5 text-xs text-ember">{errors.sourceQuantity.message}</p> : null}
           </div>
-        </div>
-      ) : null}
+      </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
@@ -265,7 +199,7 @@ export function InvestmentOperationForm({
         </div>
         <div>
           <label className="app-label" htmlFor="operation-ticker">
-            Ticker
+            Moneda o activo recibido
           </label>
           <input
             id="operation-ticker"
@@ -289,8 +223,8 @@ export function InvestmentOperationForm({
         <div>
           <FormFieldLabel
             htmlFor="operation-quantity"
-            label="Cantidad"
-            help="Cantidad de unidades del activo que compraste o vendiste en esta operación."
+            label="Cantidad recibida"
+            help="Cantidad recibida de la moneda o activo de destino."
           />
           <input
             id="operation-quantity"
@@ -306,66 +240,23 @@ export function InvestmentOperationForm({
             </p>
           ) : null}
         </div>
-        <div>
-          <FormFieldLabel
-            htmlFor="operation-price"
-            label={
-              operationType === "conversion"
-                ? "Costo por unidad recibida"
-                : operationType === "buy"
-                ? "PPC · Precio promedio de compra"
-                : "PPV · Precio promedio de venta"
-            }
-            help={
-              operationType === "conversion"
-                ? "Se calcula dividiendo el valor total por la cantidad recibida."
-                : operationType === "buy"
-                ? "Precio promedio pagado por cada unidad comprada."
-                : "Precio promedio obtenido por cada unidad vendida."
-            }
-          />
-          <input
-            id="operation-price"
-            type="number"
-            min="0"
-            step="0.00000001"
-            className="app-field"
-            readOnly={operationType === "conversion"}
-            {...register("unitPrice", { valueAsNumber: true })}
-          />
-          {errors.unitPrice ? (
-            <p className="mt-1.5 text-xs text-ember">
-              {errors.unitPrice.message}
-            </p>
-          ) : null}
-        </div>
+
       </div>
 
       <div className="grid gap-5 sm:grid-cols-3">
         <div>
           <FormFieldLabel
             htmlFor="operation-total-amount"
-            label={
-              operationType === "conversion"
-                ? "Valor total de la conversión"
-                : operationType === "buy"
-                ? "Monto total invertido"
-                : "Monto total obtenido"
-            }
-            help={
-              operationType === "conversion"
-                ? "Valor de lo recibido en la moneda elegida. Se usa para calcular el costo de la posición."
-                : operationType === "buy"
-                ? "Importe total debitado por la compra, incluyendo comisiones y cargos de la plataforma."
-                : "Importe neto acreditado por la venta, luego de comisiones y cargos de la plataforma."
-            }
+            label={"Valor de la conversi\u00f3n"}
+            help="Valor de lo recibido. Si interviene ARS o USD, se completa con esa cantidad."
           />
           <input
             id="operation-total-amount"
             type="number"
             min="0"
-            step="0.01"
+            step="0.00000001"
             className="app-field"
+            readOnly={hasCashSide}
             {...register("totalAmount", { valueAsNumber: true })}
           />
           {errors.totalAmount ? (
@@ -376,7 +267,7 @@ export function InvestmentOperationForm({
         </div>
         <div>
           <label className="app-label" htmlFor="operation-currency">
-            {operationType === "conversion" ? "Moneda de valuación" : "Moneda"}
+            {"Moneda de valuaci\u00f3n"}
           </label>
           <select
             id="operation-currency"
@@ -385,7 +276,6 @@ export function InvestmentOperationForm({
           >
             <option value="USD">USD</option>
             <option value="ARS">ARS</option>
-            <option value="USDT">USDT</option>
           </select>
         </div>
         <div>
@@ -400,9 +290,12 @@ export function InvestmentOperationForm({
             min="0"
             step="0.01"
             className="app-field"
-            placeholder="Opcional"
+            placeholder="ARS por USD"
             {...register("exchangeRateArsPerUsd", { valueAsNumber: true })}
           />
+          {errors.exchangeRateArsPerUsd ? (
+            <p className="mt-1.5 text-xs text-ember">{errors.exchangeRateArsPerUsd.message}</p>
+          ) : null}
           {!operation ? (
             <p aria-live="polite" className="mt-1.5 text-xs text-body/45">
               {isRateLoading
@@ -417,122 +310,6 @@ export function InvestmentOperationForm({
           ) : null}
         </div>
       </div>
-
-      {operationType === "sell" ? (
-        sellPreview ? (
-          <section
-            aria-live="polite"
-            className={
-              "rounded-2xl border p-4 " +
-              (sellPreview.profitOrLoss >= 0
-                ? "border-emerald-500/20 bg-emerald-500/8"
-                : "border-ember/20 bg-ember/8")
-            }
-          >
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs font-bold tracking-[0.16em] text-secondary uppercase">
-                Resultado estimado de la venta
-              </p>
-              <button
-                type="button"
-                aria-label="Ver cómo calculamos el resultado estimado"
-                onClick={() => setIsPreviewExplanationOpen(true)}
-                className="text-secondary/65 transition hover:text-primary focus:text-primary focus:outline-none"
-              >
-                <CircleHelp size={15} />
-              </button>
-            </div>
-            <p
-              className={
-                "mt-2 text-2xl font-bold " +
-                (sellPreview.profitOrLoss >= 0
-                  ? "text-emerald-700"
-                  : "text-ember")
-              }
-            >
-              {sellPreview.profitOrLoss >= 0 ? "Ganancia" : "Pérdida"}:{" "}
-              {formatMoney(Math.abs(sellPreview.profitOrLoss), currency)}
-              {" · "}
-              {Math.abs(sellPreview.percentage).toFixed(2)}%
-            </p>
-            <dl className="mt-3 grid gap-2 text-sm text-secondary sm:grid-cols-3">
-              <div>
-                <dt className="flex items-center gap-1 text-body/50">
-                  Costo promedio
-                  <PreviewInfoButton
-                    label="Costo promedio"
-                    help="Precio promedio ponderado que pagaste por cada unidad que todavía tienes de este activo, en esta plataforma y objetivo."
-                  />
-                </dt>
-                <dd className="font-bold">
-                  {formatMoney(sellPreview.averageCost, currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="flex items-center gap-1 text-body/50">
-                  Costo de esta venta
-                  <PreviewInfoButton
-                    label="Costo de esta venta"
-                    help="Lo que te costó originalmente la cantidad de unidades que quieres vender, calculado con el costo promedio actual."
-                  />
-                </dt>
-                <dd className="font-bold">
-                  {formatMoney(sellPreview.costBasis, currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="flex items-center gap-1 text-body/50">
-                  Neto a recibir
-                  <PreviewInfoButton
-                    label="Neto a recibir"
-                    help="Lo que recibirías si vendieras ahora: el monto total obtenido que ingresaste, después de comisiones y cargos."
-                  />
-                </dt>
-                <dd className="font-bold">
-                  {formatMoney(sellPreview.proceeds, currency)}
-                </dd>
-              </div>
-            </dl>
-          </section>
-        ) : (
-          <p aria-live="polite" className="text-sm text-body/55">
-            Completa plataforma, ticker, fecha, cantidad y monto total. La
-            estimación se mostrará si hay posición suficiente y sus costos
-            pueden expresarse en esta moneda.
-          </p>
-        )
-      ) : null}
-
-      {isPreviewExplanationOpen ? (
-        <Modal
-          eyebrow="Resultado estimado"
-          title="Cómo calculamos tu ganancia o pérdida"
-          onClose={() => setIsPreviewExplanationOpen(false)}
-        >
-          <div className="space-y-4 text-sm leading-6 text-secondary">
-            <p>
-              Consideramos solamente las unidades del mismo activo y plataforma
-              dentro de este objetivo. Por ejemplo, AAPL en IOL no se mezcla con
-              AAPL en otro broker.
-            </p>
-            <p>
-              Sumamos los montos totales invertidos de las compras, incluidas
-              sus comisiones, y los dividimos por las unidades que todavía
-              conservas. Así obtenemos el costo promedio ponderado por unidad.
-            </p>
-            <p>
-              Las ventas anteriores reducen las unidades y su costo asociado.
-              Para esta venta, multiplicamos el costo promedio por la cantidad
-              que quieres vender: ese es el costo de esta venta.
-            </p>
-            <p>
-              Finalmente, comparamos ese costo con el neto a recibir que
-              ingresaste. Si recibes más, hay ganancia; si recibes menos, hay
-              pérdida. Si los importes son iguales, el resultado es cero.
-            </p>
-          </div>
-        </Modal>
-      ) : null}
 
       <div>
         <label className="app-label" htmlFor="operation-notes">

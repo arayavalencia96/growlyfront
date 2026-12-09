@@ -244,6 +244,8 @@ function GoalDetailScreen({ goalId }: { readonly goalId: string }) {
           currency: payload.currency,
           exchangeRateArsPerUsd: payload.exchangeRateArsPerUsd,
           notes: payload.notes,
+          sourceTicker: payload.sourceTicker,
+          sourceQuantity: payload.sourceQuantity,
         };
         const { result } = await investmentOperationsService.update(
           editingOperation.id,
@@ -399,7 +401,7 @@ function GoalDetailScreen({ goalId }: { readonly goalId: string }) {
                 className="inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3 text-sm font-bold text-primary transition hover:brightness-95"
               >
                 <TrendingUp size={18} />
-                Compra / venta
+                Conversión
               </button>
             </div>
           </div>
@@ -540,7 +542,9 @@ function GoalDetailScreen({ goalId }: { readonly goalId: string }) {
                 ? detail.movement.type === "contribution"
                   ? "Aporte"
                   : "Extracción"
-                : `${detail.operation.type === "buy" ? "Compra" : "Venta"} de ${detail.operation.ticker}`
+                : detail.operation.type === "conversion"
+                  ? detail.operation.sourceTicker + " \u2192 " + detail.operation.ticker
+                  : `${detail.operation.type === "buy" ? "Compra" : "Venta"} de ${detail.operation.ticker}`
           }
           onClose={() => setDetail(null)}
         >
@@ -550,13 +554,13 @@ function GoalDetailScreen({ goalId }: { readonly goalId: string }) {
 
       {isRealizedProfitDetailsOpen ? (
         <Modal
-          eyebrow="Resultado de ventas"
+          eyebrow="Resultado de conversiones"
           title="Ganancias y pérdidas realizadas"
           onClose={() => setIsRealizedProfitDetailsOpen(false)}
         >
           <p className="text-sm leading-6 text-secondary">
-            El total de la tarjeta surge de estas ventas. Cada resultado compara
-            el neto obtenido con el costo promedio de las unidades vendidas.
+            Cada resultado compara el valor recibido con el costo de la inversión
+            entregada. Incluye intercambios entre dos inversiones.
           </p>
           {realizedProfitDetails.length ? (
             <div className="mt-5 space-y-3">
@@ -572,7 +576,7 @@ function GoalDetailScreen({ goalId }: { readonly goalId: string }) {
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p className="font-display text-2xl text-primary">
-                          {item.ticker}
+                          {item.ticker}{item.destinationTicker ? " → " + item.destinationTicker : ""}
                         </p>
                         <p className="mt-1 text-xs font-bold tracking-[0.1em] text-secondary uppercase">
                           {item.platform} · {formatDate(item.operationDate)}

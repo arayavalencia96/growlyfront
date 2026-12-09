@@ -71,7 +71,7 @@ export interface IInvestmentOperationPayload {
   type: InvestmentOperationType;
   operationDate: string;
   quantity: number;
-  unitPrice: number;
+  unitPrice?: number;
   totalAmount: number;
   currency: GoalCurrency;
   exchangeRateArsPerUsd?: number | null;
@@ -92,7 +92,6 @@ export interface IInvestmentOperationFormValues {
   type: InvestmentOperationType;
   operationDate: string;
   quantity: number;
-  unitPrice: number;
   totalAmount: number;
   currency: GoalCurrency;
   exchangeRateArsPerUsd: number;

@@ -19,7 +19,9 @@ const openingCashSchema = z
     amount: z.number().positive("El saldo debe ser mayor a cero"),
     exchangeRateArsPerUsd: optionalExchangeRate,
   })
-  .superRefine(({ platform, customPlatform }, context) => {
+  .superRefine(({ platform, customPlatform, currency }, context) => {
+    if (currency === "USDT")
+      context.addIssue({ code: "custom", message: "USDT es una posici\u00f3n", path: ["currency"] });
     if (
       platform === CUSTOM_INVESTMENT_PLATFORM &&
       customPlatform.trim().length < 2
@@ -46,7 +48,9 @@ const openingPositionSchema = z
     currency: z.enum(GOAL_CURRENCIES),
     exchangeRateArsPerUsd: optionalExchangeRate,
   })
-  .superRefine(({ platform, customPlatform }, context) => {
+  .superRefine(({ platform, customPlatform, ticker }, context) => {
+    if (["ARS", "USD"].includes(ticker.toUpperCase()))
+      context.addIssue({ code: "custom", message: "Carg\u00e1 ARS o USD como saldo disponible", path: ["ticker"] });
     if (
       platform === CUSTOM_INVESTMENT_PLATFORM &&
       customPlatform.trim().length < 2
