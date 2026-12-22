@@ -54,3 +54,17 @@ describe("goalSchema opening position PPC", () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe("goalSchema opening balances", () => {
+  it("rejects USDT cash and accepts a USDT position", () => {
+    const cash = { platform: "NEXO", customPlatform: "", currency: "USDT", amount: 100, exchangeRateArsPerUsd: 1000 };
+    const position = { platform: "NEXO", customPlatform: "", ticker: "USDT", quantity: 100, totalAmount: 100, currency: "USD", exchangeRateArsPerUsd: 1000 };
+    expect(goalSchema.safeParse({ ...baseGoal, openingCashBalances: [cash], openingPositions: [] }).success).toBe(false);
+    expect(goalSchema.safeParse({ ...baseGoal, openingPositions: [position] }).success).toBe(true);
+  });
+
+  it.each(["ARS", "USD"])("rejects %s as an opening position", (ticker) => {
+    const position = { platform: "NEXO", customPlatform: "", ticker, quantity: 100, totalAmount: 100, currency: "USD", exchangeRateArsPerUsd: 1000 };
+    expect(goalSchema.safeParse({ ...baseGoal, openingPositions: [position] }).success).toBe(false);
+  });
+});
