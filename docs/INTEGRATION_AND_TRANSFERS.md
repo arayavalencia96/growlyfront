@@ -18,6 +18,8 @@ El formulario de operaciones registra solo conversiones. Indica origen, destino,
 
 ARS y USD aparecen como efectivo disponible en el objetivo de destino. USDT se muestra como posición. Para cambiar una moneda o activo por otro, se usa la operación Conversión en el objetivo: el formulario pide activo y cantidad de origen, activo y cantidad recibida, plataforma y valor de referencia. Una transferencia conserva la misma unidad y no crea una inversión.
 
+En conversiones directas ARS/USD, la cotización efectiva puede ingresarse redondeada a dos decimales. El cliente y la API toleran una diferencia de hasta medio centavo de cotización por USD convertido, más un centavo de ARS. Los saldos se ajustan por las cantidades reales de origen y destino, sin modificarlas para que coincidan con la cotización.
+
 Al cargar saldos iniciales, ARS y USD se ingresan como efectivo; USDT se ingresa como posición. Las compras y ventas anteriores permanecen en el historial, aunque el formulario nuevo ofrece únicamente Conversión.
 
 El formulario dice `Registrar transferencia` porque Growly no ejecuta una transferencia real. El usuario elige:

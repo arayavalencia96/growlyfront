@@ -48,7 +48,8 @@ export const investmentOperationSchema = z
     if (destinationIsCash && sourceIsCash && exchangeRateArsPerUsd > 0) {
       const arsQuantity = source === "ARS" ? sourceQuantity : quantity;
       const usdQuantity = source === "USD" ? sourceQuantity : quantity;
-      if (Math.abs(arsQuantity - usdQuantity * exchangeRateArsPerUsd) > 0.01)
+      const rateRoundingTolerance = Math.abs(usdQuantity * 0.005) + 0.01;
+      if (Math.abs(arsQuantity - usdQuantity * exchangeRateArsPerUsd) > rateRoundingTolerance)
         issue("sourceQuantity", "Los montos ARS y USD no coinciden con la cotizaci\u00f3n");
     }
     const cashTicker = destinationIsCash ? destination : sourceIsCash ? source : null;
